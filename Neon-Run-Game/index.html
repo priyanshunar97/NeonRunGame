@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<title>Neon Run</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    color: #fff;
+    background: radial-gradient(circle at 50% 30%, #24305c, #090c1d 72%);
+  }
+  button { font: inherit; cursor: pointer; }
+  .game {
+    position: relative;
+    width: min(100vw, 1100px);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #10152c;
+    box-shadow: 0 25px 90px #000b;
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hidden { display: none !important; }
+
+  .hud {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: clamp(9px, 2vw, 22px);
+    pointer-events: none;
+  }
+  .hud-group { display: flex; gap: 8px; align-items: flex-start; }
+  .stat, .icon-btn {
+    background: #10172bc9;
+    border: 1px solid #8ddcfa65;
+    border-radius: 12px;
+    backdrop-filter: blur(9px);
+    box-shadow: 0 4px 16px #0004;
+  }
+  .stat { padding: 7px 13px; min-width: 78px; }
+  .stat small { display: block; color: #a8bed8; font-size: clamp(9px, 1.3vw, 12px); text-transform: uppercase; letter-spacing: .09em; }
+  .stat strong { font-size: clamp(14px, 2.1vw, 22px); }
+  .icon-btn {
+    min-width: 43px;
+    min-height: 43px;
+    color: white;
+    font-size: 20px;
+    pointer-events: auto;
+  }
+  .icon-btn:hover, .icon-btn:focus-visible { background: #294469; }
+
+  .controls {
+    position: absolute;
+    bottom: clamp(12px, 3vw, 30px);
+    left: clamp(12px, 3vw, 30px);
+    right: clamp(12px, 3vw, 30px);
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .control {
+    width: clamp(85px, 16vw, 142px);
+    height: clamp(55px, 9vw, 76px);
+    border: 2px solid #a2eafa;
+    border-radius: 18px;
+    background: #132a4acd;
+    color: #fff;
+    font-weight: 900;
+    letter-spacing: .08em;
+    box-shadow: 0 6px 0 #081527, 0 0 24px #44cfff4a;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  .control:active { transform: translateY(5px); box-shadow: 0 1px 0 #081527; }
+  .control.slide { border-color: #ffb970; background: #533121d9; }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    background: #070c1d8e;
+    backdrop-filter: blur(5px);
+    overflow-y: auto;
+  }
+  .panel {
+    width: min(580px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: clamp(18px, 3vw, 30px);
+    border: 1px solid #78bfff8a;
+    border-radius: 22px;
+    background: linear-gradient(145deg, #1b2a4bf5, #10162af7);
+    box-shadow: 0 15px 60px #000a, inset 0 1px #ffffff24;
+    text-align: center;
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: clamp(34px, 6vw, 62px);
+    line-height: 1;
+    letter-spacing: .06em;
+    color: #fff;
+    text-shadow: 0 0 12px #58d8ff, 0 0 32px #448aff;
+  }
+  h2 { margin: 0 0 12px; font-size: clamp(23px, 3vw, 32px); }
+  p { margin: 8px 0 15px; color: #c0d4e7; line-height: 1.4; }
+  .eyebrow { color: #72e4ff; font-weight: 800; letter-spacing: .18em; font-size: 12px; }
+  .level-grid, .skin-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 10px 0 15px; }
+  .choice {
+    min-width: 0;
+    padding: 10px 3px;
+    border: 1px solid #6483ae;
+    border-radius: 10px;
+    color: #dceeff;
+    background: #182b49;
+    font-size: clamp(10px, 1.5vw, 13px);
+    font-weight: 750;
+  }
+  .choice.selected { border-color: #65f3d1; background: #206053; box-shadow: 0 0 13px #47eab35a; }
+  .choice:hover { filter: brightness(1.25); }
+  .choice .number { display: block; font-size: clamp(17px, 2.4vw, 24px); }
+  .button-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; }
+  .btn {
+    min-height: 44px;
+    padding: 10px 20px;
+    border: 1px solid #7bcaff;
+    border-radius: 11px;
+    color: white;
+    background: #263f69;
+    font-weight: 850;
+  }
+  .btn:hover { filter: brightness(1.17); transform: translateY(-1px); }
+  .btn.primary {
+    border-color: #7cffe3;
+    color: #071e25;
+    background: linear-gradient(135deg, #79f8dc, #67bfff);
+    box-shadow: 0 4px 20px #55d7dc50;
+  }
+  .help { font-size: clamp(11px, 1.6vw, 14px); }
+  .wallet { color: #ffd779; font-weight: 850; }
+  .skin-card { padding: 11px 4px; }
+  .swatch {
+    display: block;
+    width: 28px;
+    height: 33px;
+    margin: 0 auto 7px;
+    border: 3px solid #fff9;
+    border-radius: 8px 8px 5px 5px;
+    box-shadow: 0 0 16px currentColor;
+  }
+  .skin-card span:last-child { display: block; margin-top: 4px; color: #a8f5e5; font-size: 11px; }
+  .results { display: flex; justify-content: center; gap: 25px; margin: 17px 0; font-size: 20px; }
+  .results small { display: block; color: #a9bfd9; font-size: 12px; }
+  #notice { min-height: 18px; margin-bottom: 8px; color: #ffd28a; font-size: 13px; }
+  @media (max-width: 600px) {
+   .game {
+  width: 100vw;
+  aspect-ratio: 16 / 9;
+}
+    .level-grid, .skin-grid { gap: 4px; }
+    .choice { padding: 8px 2px; }
+    .panel { padding: 17px 12px; }
+    .hud { padding: 9px; }
+    .stat { padding: 6px 8px; min-width: 56px; }
+    .icon-btn { min-width: 37px; min-height: 37px; }
+    .control {
+  width: 68px;
+  height: 48px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+  }
+</style>
+</head>
+<body>
+<div class="game" id="game">
+  <canvas id="canvas" width="960" height="540" aria-label="Neon Run game"></canvas>
+
+  <div class="hud hidden" id="hud">
+    <div class="hud-group">
+      <div class="stat"><small>Score</small><strong id="score">0</strong></div>
+      <div class="stat"><small>Coins</small><strong id="runCoins">0</strong></div>
+      <div class="stat"><small>Level</small><strong id="level">1</strong></div>
+    </div>
+    <div class="hud-group">
+      <button class="icon-btn" id="pauseBtn" aria-label="Pause game" title="Pause">Ⅱ</button>
+      <button class="icon-btn musicBtn" aria-label="Toggle music" title="Toggle music">♫</button>
+    </div>
+  </div>
+
+  <div class="controls hidden" id="controls">
+    <button class="control" id="jumpBtn">↑ JUMP</button>
+    <button class="control slide" id="slideBtn">↓ SLIDE</button>
+  </div>
+
+  <div class="overlay" id="menu">
+    <div class="panel">
+      <div class="eyebrow">RUN · DODGE · COLLECT</div>
+      <h1>NEON RUN</h1>
+      <p>Jump over blocks and low lasers. Slide under high lasers. Collect coins to unlock new skins!</p>
+      <div class="eyebrow">CHOOSE STARTING LEVEL</div>
+      <div class="level-grid" id="levelChoices"></div>
+      <div class="button-row">
+        <button class="btn primary" id="playBtn">▶ START RUN</button>
+        <button class="btn" id="shopBtn">★ SKIN SHOP</button>
+        <button class="btn musicBtn" aria-label="Toggle music">♫ MUSIC ON</button>
+      </div>
+      <p class="help">Keyboard: <b>Space / ↑</b> jump · <b>↓ / S</b> slide · <b>P / Esc</b> pause</p>
+      <div class="wallet">◉ <span class="walletValue">0</span> coins &nbsp;·&nbsp; Best: <span id="menuBest">0</span></div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="shop">
+    <div class="panel">
+      <div class="eyebrow">CUSTOMIZE YOUR RUNNER</div>
+      <h2>SKIN SHOP</h2>
+      <p class="wallet">Your coins: ◉ <span class="walletValue">0</span></p>
+      <div class="skin-grid" id="skinChoices"></div>
+      <div id="notice"></div>
+      <button class="btn" id="shopBack">← MAIN MENU</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="paused">
+    <div class="panel">
+      <h2>PAUSED</h2>
+      <p>Take a breath. The lasers can wait.</p>
+      <div class="button-row">
+        <button class="btn primary" id="resumeBtn">▶ RESUME</button>
+        <button class="btn" id="pauseMenuBtn">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="gameover">
+    <div class="panel">
+      <div class="eyebrow">RUN COMPLETE</div>
+      <h2>GAME OVER</h2>
+      <div class="results">
+        <div><small>SCORE</small><strong id="finalScore">0</strong></div>
+        <div><small>COINS EARNED</small><strong id="finalCoins">0</strong></div>
+        <div><small>BEST</small><strong id="finalBest">0</strong></div>
+      </div>
+     <div class="button-row">
+<button class="btn" id="watchReviveBtn">
+  ▶ WATCH AD — REVIVE
+</button>
+  <button class="btn" id="retryBtn">
+    ↻ RETRY WITHOUT AD
+  </button>
+</div>
+
+<div id="reviveNotice" class="help" style="color: yellow; font-size: 16px; margin: 15px;">
+  CHECKING REVIVE STATUS...
+</div>
+
+<div class="button-row">
+  <button class="btn" id="overShopBtn">SKIN SHOP</button>
+  <button class="btn" id="overMenuBtn">MAIN MENU</button>
+</div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+  const W = 960, H = 540, GROUND = 413, PLAYER_X = 165;
+  const $ = id => document.getElementById(id);
+  const panels = ["menu", "shop", "paused", "gameover"];
+  const levelNames = ["Easy", "Normal", "Hard", "Danger", "EXTREME"];
+  const skins = [
+    { name: "Scout", cost: 0, body: "#6cebd4", trim: "#e6fffa", glow: "#56eecf" },
+    { name: "Neon", cost: 60, body: "#ef64fa", trim: "#ffe3ff", glow: "#ed6aff" },
+    { name: "Ember", cost: 140, body: "#ff8b4b", trim: "#ffe594", glow: "#ff9353" },
+    { name: "Frost", cost: 260, body: "#73bbff", trim: "#f1ffff", glow: "#65cbff" },
+    { name: "Galaxy", cost: 420, body: "#a590ff", trim: "#fff0a5", glow: "#af83ff" }
+  ];
+
+  function loadSave() {
+    try {
+      const s = JSON.parse(localStorage.getItem("neonRunSave")) || {};
+      return {
+        wallet: Math.max(0, Number(s.wallet) || 0),
+        best: Math.max(0, Number(s.best) || 0),
+        owned: Array.isArray(s.owned) ? s.owned : [0],
+        skin: Number(s.skin) || 0
+      };
+    } catch { return { wallet: 0, best: 0, owned: [0], skin: 0 }; }
+  }
+  const save = loadSave();
+  if (!save.owned.includes(0)) save.owned.push(0);
+  if (!save.owned.includes(save.skin) || !skins[save.skin]) save.skin = 0;
+  function persist() {
+    try { localStorage.setItem("neonRunSave", JSON.stringify(save)); } catch {}
+  }
+
+  let state = "menu", chosenLevel = 1, level = 1;
+  let distance = 0, score = 0, earned = 0, speed = 0, spawnGap = 0;
+  let obstacles = [], coins = [], particles = [], playerY = 0, velocityY = 0;
+  let slideTime = 0, heldSlide = false, runTime = 0, ambientTime = 0, shake = 0;
+ let lastFrame = performance.now(), muted = false, audio = null, musicTimer = null, musicStep = 0;
+
+// CRAZYGAMES SDK
+let crazySdkReady = false;
+let reviveUsedThisRun = false;
+let reviveAdInProgress = false;
+
+const REVIVE_COOLDOWN_MS = 10 * 60 * 1000;
+const REVIVE_COOLDOWN_KEY = "neonRunReviveCooldown";
+
+async function initCrazyGames() {
+  const notice = $("reviveNotice");
+
+  const sdk = window.CrazyGames?.SDK;
+
+  if (!sdk) {
+    console.error("CrazyGames SDK not found!");
+
+    if (notice) notice.textContent = "SDK OBJECT: NOT FOUND";
+    return;
+  }
+
+  try {
+    if (notice) notice.textContent = "SDK FOUND — INITIALIZING...";
+
+    await sdk.init();
+
+    const environment = sdk.environment;
+
+    crazySdkReady = environment !== "disabled";
+
+    console.log("SDK Environment:", environment);
+    console.log("SDK Ready:", crazySdkReady);
+
+    if (notice) {
+      notice.textContent =
+        `SDK FOUND | Environment: ${environment} | Ready: ${crazySdkReady}`;
+    }
+
+  } catch (error) {
+    console.error("SDK initialization failed:", error);
+
+    if (notice) {
+      notice.textContent = "SDK ERROR: " + error.message;
+    }
+  }
+}
+
+function crazyGameplayStart() {
+  if (!crazySdkReady) return;
+
+  try {
+    window.CrazyGames.SDK.game.gameplayStart();
+    console.log("CrazyGames: Gameplay Started");
+  } catch (error) {
+    console.warn("Gameplay Start failed:", error);
+  }
+}
+
+function crazyGameplayStop() {
+  if (!crazySdkReady) return;
+
+  try {
+    window.CrazyGames.SDK.game.gameplayStop();
+    console.log("CrazyGames: Gameplay Stopped");
+  } catch (error) {
+    console.warn("Gameplay Stop failed:", error);
+  }
+}
+
+function getReviveCooldown() {
+  try {
+    return Number(localStorage.getItem(REVIVE_COOLDOWN_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function updateReviveButton() {
+  const button = $("watchReviveBtn");
+  const notice = $("reviveNotice");
+
+  if (!button || !notice) return;
+
+  const remaining = getReviveCooldown() - Date.now();
+
+  const available =
+    crazySdkReady &&
+    !reviveUsedThisRun &&
+    !reviveAdInProgress &&
+    remaining <= 0;
+
+  button.classList.toggle("hidden", !available);
+
+  if (!crazySdkReady) {
+    notice.textContent = "Rewarded ads unavailable.";
+  } else if (reviveUsedThisRun) {
+    notice.textContent = "Revive already used this run.";
+  } else if (reviveAdInProgress) {
+    notice.textContent = "Loading advertisement...";
+  } else if (remaining > 0) {
+    notice.textContent =
+      `Revive available again in ${Math.ceil(remaining / 60000)} min.`;
+  } else {
+    notice.textContent = "Watch an ad to continue your run!";
+  }
+}
+function reviveRun() {
+  // Preserve score, coins, distance and difficulty.
+
+  obstacles = [];
+  coins = [];
+  particles = [];
+
+  playerY = 0;
+  velocityY = 0;
+  slideTime = 0;
+  heldSlide = false;
+  shake = 0;
+
+  spawnGap = 650;
+
+  updateHUD();
+
+  lastFrame = performance.now();
+
+  show("playing");
+  crazyGameplayStart();
+
+  sound("select");
+}
+
+let audioWasRunningBeforeAd = false;
+
+async function requestReviveAd() {
+  if (
+    !crazySdkReady ||
+    reviveAdInProgress ||
+    reviveUsedThisRun ||
+    getReviveCooldown() > Date.now()
+  ) return;
+
+  reviveAdInProgress = true;
+  updateReviveButton();
+
+  const callbacks = {
+    adStarted: async () => {
+      console.log("CrazyGames: Rewarded Ad Started");
+
+      // Stop all Web Audio sounds and music.
+      if (audio && audio.state === "running") {
+        audioWasRunningBeforeAd = true;
+        await audio.suspend();
+      }
+    },
+
+    adFinished: async () => {
+      console.log("CrazyGames: Rewarded Ad Finished");
+
+      if (audio && audioWasRunningBeforeAd) {
+        await audio.resume();
+      }
+
+      audioWasRunningBeforeAd = false;
+
+      // Apply the 10-minute cooldown.
+      localStorage.setItem(
+        REVIVE_COOLDOWN_KEY,
+        String(Date.now() + REVIVE_COOLDOWN_MS)
+      );
+
+      reviveUsedThisRun = true;
+      reviveAdInProgress = false;
+
+      reviveRun();
+      updateReviveButton();
+    },
+
+    adError: async (error) => {
+      console.warn("CrazyGames: Rewarded Ad Error", error);
+
+      if (audio && audioWasRunningBeforeAd) {
+        await audio.resume();
+      }
+
+      audioWasRunningBeforeAd = false;
+      reviveAdInProgress = false;
+
+      const notice = $("reviveNotice");
+      if (notice) {
+        notice.textContent = "No ad available. Try again later.";
+      }
+
+      updateReviveButton();
+    }
+  };
+
+  try {
+    window.CrazyGames.SDK.ad.requestAd("rewarded", callbacks);
+  } catch (error) {
+    console.error("Rewarded ad request failed:", error);
+
+    reviveAdInProgress = false;
+    updateReviveButton();
+  }
+}
+
+  function show(which) {
+    state = which;
+    panels.forEach(id => $(id).classList.toggle("hidden", id !== which));
+    $("hud").classList.toggle("hidden", which !== "playing" && which !== "paused");
+    $("controls").classList.toggle("hidden", which !== "playing");
+    if (which === "menu") updateMenu();
+    if (which === "shop") updateShop();
+  }
+
+  function updateMenu() {
+    $("menuBest").textContent = save.best;
+    document.querySelectorAll(".walletValue").forEach(el => el.textContent = save.wallet);
+    $("levelChoices").innerHTML = levelNames.map((name, i) =>
+      `<button class="choice ${chosenLevel === i + 1 ? "selected" : ""}" data-level="${i + 1}">
+        <span class="number">${i + 1}</span>${name}
+      </button>`).join("");
+    $("levelChoices").querySelectorAll("button").forEach(b => b.onclick = () => {
+      chosenLevel = Number(b.dataset.level);
+      sound("select");
+      updateMenu();
+    });
+  }
+
+  function updateShop() {
+    document.querySelectorAll(".walletValue").forEach(el => el.textContent = save.wallet);
+    $("skinChoices").innerHTML = skins.map((s, i) => {
+      const owned = save.owned.includes(i);
+      return `<button class="choice skin-card ${save.skin === i ? "selected" : ""}" data-skin="${i}">
+        <span class="swatch" style="background:${s.body};color:${s.glow}"></span>
+        ${s.name}<span>${save.skin === i ? "EQUIPPED" : owned ? "SELECT" : "◉ " + s.cost}</span>
+      </button>`;
+    }).join("");
+    $("skinChoices").querySelectorAll("button").forEach(b => b.onclick = () => {
+      const i = Number(b.dataset.skin);
+      if (save.owned.includes(i)) {
+        save.skin = i;
+        $("notice").textContent = skins[i].name + " equipped!";
+        sound("select");
+      } else if (save.wallet >= skins[i].cost) {
+        save.wallet -= skins[i].cost;
+        save.owned.push(i);
+        save.skin = i;
+        $("notice").textContent = skins[i].name + " unlocked!";
+        sound("buy");
+      } else {
+        $("notice").textContent = `Need ${skins[i].cost - save.wallet} more coins.`;
+        sound("error");
+      }
+      persist();
+      updateShop();
+    });
+  }
+
+  function initAudio() {
+    if (audio) {
+      if (audio.state === "suspended") audio.resume();
+      return;
+    }
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      musicTimer = setInterval(playMusicStep, 170);
+    } catch {}
+  }
+  function tone(frequency, duration, type = "sine", volume = 0.05, delay = 0) {
+    if (!audio || muted || audio.state !== "running") return;
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    const start = audio.currentTime + delay;
+    osc.type = type;
+    osc.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(start);
+    osc.stop(start + duration + 0.02);
+  }
+  function playMusicStep() {
+    if (muted || !audio || state === "paused" || state === "gameover") return;
+    const melody = [0, 7, 12, 7, 3, 7, 10, 7, 0, 7, 12, 15, 10, 7, 3, 7];
+    const notes = [220, 233.08, 261.63, 293.66, 329.63, 349.23, 392, 440, 466.16, 523.25, 587.33, 622.25, 659.25, 698.46, 783.99, 880];
+    const step = musicStep++ % 16;
+    tone(notes[melody[step]], 0.14, "triangle", 0.018);
+    if (step % 4 === 0) tone(step < 8 ? 110 : 130.81, 0.4, "sine", 0.04);
+    if (step % 4 === 2) tone(90, 0.055, "triangle", 0.012);
+  }
+  function sound(type) {
+    if (!audio || muted) return;
+    if (type === "jump") { tone(280, .11, "square", .025); tone(420, .15, "sine", .035, .07); }
+    if (type === "slide") tone(135, .17, "sawtooth", .025);
+    if (type === "coin") { tone(660, .10, "sine", .055); tone(990, .17, "sine", .04, .08); }
+    if (type === "hit") { tone(110, .38, "sawtooth", .075); tone(70, .4, "square", .025, .08); }
+    if (type === "buy") { tone(440, .12, "sine", .05); tone(660, .12, "sine", .05, .11); tone(880, .25, "sine", .05, .22); }
+    if (type === "select") tone(530, .09, "sine", .035);
+    if (type === "error") tone(160, .14, "triangle", .04);
+  }
+  function updateMusicButtons() {
+    document.querySelectorAll(".musicBtn").forEach(b => {
+      b.textContent = b.classList.contains("icon-btn") ? (muted ? "♪̸" : "♫") : (muted ? "♪ MUSIC OFF" : "♫ MUSIC ON");
+    });
+  }
+
+  function start() {
+    initAudio();
+    obstacles = []; coins = []; particles = [];
+    distance = 0; score = 0; earned = 0; runTime = 0;
+    level = chosenLevel; spawnGap = 440;
+    playerY = 0; velocityY = 0; slideTime = 0; heldSlide = false; shake = 0;
+    updateHUD();
+    show("playing");
+    reviveUsedThisRun = false;
+    crazyGameplayStart();
+    lastFrame = performance.now();
+    sound("select");
+  }
+  function updateHUD() {
+    $("score").textContent = score;
+    $("runCoins").textContent = earned;
+    $("level").textContent = `${level} ${levelNames[level - 1]}`;
+  }
+  function pause() { if (state === "playing") { heldSlide = false; show("paused"); crazyGameplayStop(); } }
+  function resume() { if (state === "paused") { lastFrame = performance.now(); show("playing"); crazyGameplayStart(); } }
+  function jump() {
+    if (state !== "playing" || playerY < -2) return;
+    playerY = -2;
+    velocityY = -655;
+    slideTime = 0;
+    sound("jump");
+    puff(PLAYER_X + 18, GROUND, "#a3f6f0", 9);
+  }
+  function slide() {
+    if (state !== "playing") return;
+    slideTime = Math.max(slideTime, .83);
+    if (playerY >= -2) sound("slide");
+  }
+  function isSliding() { return slideTime > 0 && playerY >= -3; }
+
+  function spawnObstacle() {
+    const r = Math.random();
+    const type = r < .37 ? "block" : r < .69 ? "low" : "high";
+    const x = W + 60;
+    obstacles.push({ x, type, w: type === "block" ? 43 : 54 });
+    const cy = type === "high" ? GROUND - 13 : GROUND - 91;
+    for (let i = 0; i < 3; i++) coins.push({ x: x + 13 + i * 29, y: cy - (type === "block" ? Math.sin(i * Math.PI / 2) * 17 : 0), taken: false });
+    if (Math.random() < .4) {
+      for (let i = 0; i < 3; i++) coins.push({ x: x + 140 + i * 30, y: GROUND - 38, taken: false });
+    }
+    const difficulty = (level - 1) / 4;
+    spawnGap = speed * (1.5 - difficulty * .37 + Math.random() * .28);
+  }
+  function puff(x, y, color, amount) {
+    for (let i = 0; i < amount; i++) {
+      const angle = Math.random() * Math.PI * 2, force = 35 + Math.random() * 170;
+      particles.push({
+        x, y, vx: Math.cos(angle) * force, vy: Math.sin(angle) * force - 45,
+        life: .25 + Math.random() * .35, max: .6, color, size: 2 + Math.random() * 5
+      });
+    }
+  }
+  function endRun() {
+    sound("hit");
+    shake = 13;
+    puff(PLAYER_X + 20, GROUND + playerY - 30, skins[save.skin].glow, 28);
+    save.best = Math.max(save.best, score);
+    persist();
+    $("finalScore").textContent = score;
+    $("finalCoins").textContent = earned;
+    $("finalBest").textContent = save.best;
+    show("gameover");
+    updateReviveButton();
+    crazyGameplayStop();
+  }
+  function update(dt) {
+    ambientTime += dt;
+    shake = Math.max(0, shake - dt * 28);
+    particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 210 * dt; p.life -= dt; });
+    particles = particles.filter(p => p.life > 0);
+    if (state !== "playing") return;
+
+    runTime += dt;
+    distance += speed * dt;
+    level = Math.min(5, Math.max(chosenLevel, Math.floor(distance / 2200) + chosenLevel));
+    speed = Math.min(850, 255 + (level - 1) * 78 + distance * .022);
+    score = Math.floor(distance / 10);
+    updateHUD();
+
+    if (heldSlide) slideTime = Math.max(slideTime, .12);
+    else slideTime = Math.max(0, slideTime - dt);
+    velocityY += 1850 * dt;
+    playerY += velocityY * dt;
+    if (playerY > 0) {
+      if (velocityY > 160) puff(PLAYER_X + 18, GROUND, "#75c5d9", 4);
+      playerY = 0; velocityY = 0;
+    }
+
+    spawnGap -= speed * dt;
+    if (spawnGap <= 0) spawnObstacle();
+    obstacles.forEach(o => o.x -= speed * dt);
+    coins.forEach(c => c.x -= speed * dt);
+    obstacles = obstacles.filter(o => o.x + o.w > -30);
+    coins = coins.filter(c => c.x > -30 && !c.taken);
+
+    const sliding = isSliding();
+    const px = PLAYER_X + 6, pw = sliding ? 53 : 34;
+    const py = GROUND + playerY - (sliding ? 26 : 58);
+    const ph = sliding ? 26 : 58;
+    for (const o of obstacles) {
+      if (px + pw - 6 <= o.x + 5 || px + 6 >= o.x + o.w - 5) continue;
+      let hit;
+      if (o.type === "block") hit = py + ph > GROUND - 39;
+      else if (o.type === "low") hit = py + ph > GROUND - 30 && py < GROUND - 8;
+      else hit = py + ph > GROUND - 69 && py < GROUND - 46;
+      if (hit) { endRun(); return; }
+    }
+    for (const c of coins) {
+      if (Math.abs(c.x - (px + pw / 2)) < pw / 2 + 11 && c.y > py - 10 && c.y < py + ph + 10) {
+        c.taken = true;
+        earned++;
+        save.wallet++;
+        persist();
+        sound("coin");
+        puff(c.x, c.y, "#ffe582", 7);
+      }
+    }
+  }
+
+  function roundedRect(x, y, w, h, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+  }
+  function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
+    sky.addColorStop(0, "#10132d");
+    sky.addColorStop(.58, "#22325f");
+    sky.addColorStop(1, "#64518a");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "#f6b6a0";
+    ctx.shadowColor = "#fb9cbd"; ctx.shadowBlur = 35;
+    ctx.beginPath(); ctx.arc(766, 132, 42, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 44; i++) {
+      const x = (i * 173.7 + 37) % W;
+      const y = 20 + (i * 83.3) % 195;
+      ctx.fillStyle = `rgba(226,244,255,${.22 + .25 * Math.sin(ambientTime * 2 + i) ** 2})`;
+      ctx.fillRect(x, y, i % 6 === 0 ? 3 : 2, 2);
+    }
+    for (let layer = 0; layer < 2; layer++) {
+      const parallax = distance * (layer ? .12 : .055);
+      const unit = layer ? 92 : 115;
+      const color = layer ? "#202747" : "#2a3156";
+      ctx.fillStyle = color;
+      for (let i = -2; i < 14; i++) {
+        const x = i * unit - (parallax % unit);
+        const height = 40 + ((i * 47 + layer * 23) % 70 + 70) % 70;
+        ctx.fillRect(x, GROUND - 38 - height, unit - 8, height + 38);
+        if (layer) {
+          ctx.fillStyle = "#aeb8d027";
+          for (let wx = 12; wx < unit - 10; wx += 20)
+            for (let wy = 13; wy < height - 5; wy += 21)
+              if ((i * 7 + wx + wy) % 4 !== 0) ctx.fillRect(x + wx, GROUND - 38 - height + wy, 6, 9);
+          ctx.fillStyle = color;
+        }
+      }
+    }
+    ctx.fillStyle = "#121a32"; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillStyle = "#6fe6e6"; ctx.fillRect(0, GROUND, W, 4);
+    ctx.fillStyle = "#375070";
+    for (let i = -1; i < 16; i++) {
+      const x = i * 82 - (distance * .65 % 82);
+      ctx.fillRect(x, GROUND + 36, 49, 3);
+      ctx.fillRect(x + 30, GROUND + 89, 24, 2);
+    }
+    ctx.fillStyle = "#26364f";
+    for (let i = -1; i < 18; i++) ctx.fillRect(i * 70 - (distance % 70), GROUND + 4, 2, H - GROUND);
+  }
+
+  function drawRunner(x, y, sliding, t) {
+    const s = skins[save.skin];
+    const bob = state === "playing" && !sliding && playerY === 0 ? Math.sin(t * 17) * 2 : 0;
+    const top = y - (sliding ? 26 : 58) + bob;
+    ctx.save();
+    ctx.shadowColor = s.glow; ctx.shadowBlur = 17;
+    if (sliding) {
+      roundedRect(x + 1, top + 4, 56, 21, 9, s.body);
+      roundedRect(x + 35, top, 19, 17, 7, s.trim);
+      roundedRect(x + 39, top + 5, 13, 6, 3, "#14253b");
+      ctx.fillStyle = s.trim; ctx.fillRect(x + 2, top + 20, 16, 4);
+    } else {
+      roundedRect(x + 7, top + 19, 29, 28, 8, s.body);
+      roundedRect(x + 5, top, 33, 25, 9, s.trim);
+      roundedRect(x + 20, top + 8, 17, 8, 3, "#132338");
+      ctx.fillStyle = s.glow; ctx.fillRect(x + 25, top + 10, 8, 2);
+      ctx.fillStyle = s.body;
+      ctx.fillRect(x + 3, top + 24, 7, 17);
+      ctx.fillRect(x + 34, top + 24, 6, 16);
+      const stride = playerY < -3 ? 5 : Math.sin(t * 18) * 5;
+      roundedRect(x + 10, top + 43, 10, 14 + stride, 3, s.trim);
+      roundedRect(x + 26, top + 43, 10, 14 - stride, 3, s.trim);
+    }
+    if (save.skin === 4) {
+      ctx.fillStyle = "#fff2ab"; ctx.fillRect(x + 9, top + 7, 3, 3); ctx.fillRect(x + 17, top + 30, 3, 3);
+    }
+    ctx.restore();
+  }
+  function drawObstacle(o) {
+    const x = o.x;
+    if (o.type === "block") {
+      ctx.shadowColor = "#ff994e"; ctx.shadowBlur = 19;
+      roundedRect(x, GROUND - 40, o.w, 40, 4, "#e86c51");
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffb572"; ctx.fillRect(x + 4, GROUND - 36, o.w - 8, 5);
+      ctx.fillStyle = "#6d3046";
+      ctx.fillRect(x + 7, GROUND - 22, o.w - 14, 4);
+      ctx.fillRect(x + 7, GROUND - 13, o.w - 14, 4);
+    } else {
+      const baseY = o.type === "high" ? GROUND - 68 : GROUND - 28;
+      ctx.fillStyle = "#536078";
+      ctx.fillRect(x, baseY - 7, 7, o.type === "high" ? 53 : 34);
+      ctx.fillRect(x + o.w - 7, baseY - 7, 7, o.type === "high" ? 53 : 34);
+      ctx.shadowColor = "#ff487a"; ctx.shadowBlur = 15;
+      for (let n = 0; n < 3; n++) {
+        ctx.fillStyle = n === 1 ? "#fff0f4" : "#ff527d";
+        ctx.fillRect(x + 5, baseY + n * 8, o.w - 10, 3);
+      }
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffb4c8";
+      ctx.fillRect(x - 2, baseY - 6, 10, 6);
+      ctx.fillRect(x + o.w - 8, baseY - 6, 10, 6);
+    }
+  }
+  function drawCoin(c) {
+    const spin = .75 + Math.abs(Math.sin(ambientTime * 7 + c.x * .02)) * .25;
+    ctx.save();
+    ctx.shadowColor = "#ffd45d"; ctx.shadowBlur = 17;
+    ctx.fillStyle = "#ffd662";
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, 10 * spin, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#fff3ad"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, 6 * spin, 6, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  function draw() {
+    ctx.save();
+    if (shake) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    drawBackground();
+    if (state !== "menu" && state !== "shop") {
+      coins.forEach(drawCoin);
+      obstacles.forEach(drawObstacle);
+      drawRunner(PLAYER_X, GROUND + playerY, isSliding(), runTime);
+    } else {
+      drawRunner(PLAYER_X, GROUND, false, ambientTime);
+      drawObstacle({ x: 510, type: "block", w: 43 });
+      drawObstacle({ x: 680, type: "high", w: 54 });
+      for (let i = 0; i < 5; i++) drawCoin({ x: 300 + i * 43, y: GROUND - 92 });
+    }
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.min(1, p.life / .3);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+  function frame(now) {
+    const dt = Math.min((now - lastFrame) / 1000, .034);
+    lastFrame = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  $("playBtn").onclick = start;
+  $("retryBtn").onclick = start;
+ 
+  $("shopBtn").onclick = () => { $("notice").textContent = ""; show("shop"); };
+  $("overShopBtn").onclick = () => { $("notice").textContent = ""; show("shop"); };
+  $("watchReviveBtn").onclick = requestReviveAd;
+  $("shopBack").onclick = () => show("menu");
+  $("overMenuBtn").onclick = () => show("menu");
+  $("pauseMenuBtn").onclick = () => show("menu");
+  $("pauseBtn").onclick = pause;
+  $("resumeBtn").onclick = resume;
+  document.querySelectorAll(".musicBtn").forEach(b => b.onclick = () => {
+    initAudio();
+    muted = !muted;
+    updateMusicButtons();
+    if (!muted) sound("select");
+  });
+
+  $("jumpBtn").addEventListener("pointerdown", e => { e.preventDefault(); jump(); });
+  $("slideBtn").addEventListener("pointerdown", e => {
+    e.preventDefault();
+    heldSlide = true;
+    slide();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev =>
+    $("slideBtn").addEventListener(ev, () => { heldSlide = false; })
+  );
+  window.addEventListener("keydown", e => {
+    if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
+    if (e.code === "KeyP" || e.code === "Escape") {
+      if (state === "playing") pause();
+      else if (state === "paused") resume();
+      return;
+    }
+    if (e.repeat) return;
+    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") jump();
+    if (e.code === "ArrowDown" || e.code === "KeyS") { heldSlide = true; slide(); }
+  });
+  window.addEventListener("keyup", e => {
+    if (e.code === "ArrowDown" || e.code === "KeyS") heldSlide = false;
+  });
+  window.addEventListener("blur", () => { heldSlide = false; pause(); });
+  canvas.addEventListener("pointerdown", e => {
+    if (state !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    if ((e.clientX - rect.left) / rect.width < .5) jump();
+    else slide();
+  });
+
+  updateMenu();
+  updateMusicButtons();
+
+  initCrazyGames();
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
